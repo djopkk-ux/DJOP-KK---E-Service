@@ -50,15 +50,23 @@
                 station: document.getElementById('station').value,
                 phone: document.getElementById('phone').value
             };
-
-            // ใช้ fetch แทนการเรียก google.script.run
-            await fetch(GAS_URL, {
-                method: 'POST',
-                body: JSON.stringify(data)
-            });
-
-            await liff.sendMessages([{ type: 'text', text: '✅ บันทึกสำเร็จ' }]);
-            liff.closeWindow();
+        
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // เพิ่มโหมดนี้เพื่อลดปัญหาการบล็อกเบื้องต้น
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+        
+                // ส่งข้อความเข้า LINE เพื่อยืนยันว่าทำงานถึงขั้นตอนนี้
+                await liff.sendMessages([{ type: 'text', text: '✅ บันทึกสำเร็จ' }]);
+                liff.closeWindow();
+            } catch (error) {
+                alert("เกิดข้อผิดพลาดในการบันทึก: " + error.message);
+            }
         }
         init();
     </script>
