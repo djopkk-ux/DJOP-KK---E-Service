@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบลงทะเบียน</title>
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background: #f4f7f6; }
+        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; background: #00b900; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>ลงทะเบียนข้อมูล</h2>
+        <div id="form-area" style="display:none;">
+            <input type="text" id="fullname" placeholder="ชื่อ-นามสกุล">
+            <input type="text" id="position" placeholder="ตำแหน่ง">
+            <input type="text" id="station" placeholder="สถานีตำรวจ">
+            <input type="tel" id="phone" placeholder="เบอร์โทรศัพท์">
+            <button onclick="sendData()">บันทึกข้อมูล</button>
+        </div>
+        <p id="status">กำลังโหลด...</p>
+    </div>
+
+    <script>
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbzHbdmjc3ZQZSEUNsqhyLrzv2rR-zQ842qH4iZ9dVXrS5zk4E76m88U6dBciCnyvpoH/exec";
+        const LIFF_ID = "2009267086-zt3NHpcH";
+
+        async function init() {
+            try {
+                await liff.init({ liffId: LIFF_ID });
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                } else {
+                    window.profile = await liff.getProfile();
+                    document.getElementById('status').style.display = 'none';
+                    document.getElementById('form-area').style.display = 'block';
+                }
+            } catch (e) { document.getElementById('status').innerText = e.message; }
+        }
+
+        async function sendData() {
+            const data = {
+                userId: window.profile.userId,
+                fullname: document.getElementById('fullname').value,
+                position: document.getElementById('position').value,
+                station: document.getElementById('station').value,
+                phone: document.getElementById('phone').value
+            };
+
+            // ใช้ fetch แทนการเรียก google.script.run
+            await fetch(GAS_URL, {
+                method: 'POST',
+                body: JSON.stringify(data)
+            });
+
+            await liff.sendMessages([{ type: 'text', text: '✅ บันทึกสำเร็จ' }]);
+            liff.closeWindow();
+        }
+        init();
+    </script>
+</body>
+</html>
