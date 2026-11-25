@@ -1,84 +1,105 @@
 <!DOCTYPE html>
-<html>
+<!--
+  หน้า LIFF กลาง — สถานพินิจฯ ขอนแก่น (25 พ.ย. 2569)
+  แผน: docs/แผน-LIFF-กลาง-ระบบนัดทนาย.md
+  ไฟล์นี้ไม่ได้อยู่บน Apps Script — อัปโหลดขึ้น GitHub เอง (Endpoint URL ของ LIFF แต่ละระบบ = URL ของหน้านี้ + ?sys=<ระบบ>)
+  ⚠️ แก้ไฟล์นี้กระทบทุกระบบใน APPS — ทดสอบเปิดจาก LIFF ของทุกระบบหลังอัปโหลด
+-->
+<html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบลงทะเบียน</title>
-    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #f4f7f6; }
-        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
-        button { width: 100%; padding: 15px; background: #00b900; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>สถานพินิจฯ ขอนแก่น</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background: #f1f5f9; margin: 0; min-height: 100vh;
+           display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; color: #1a2533; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.08); border-top: 4px solid #2563eb;
+            width: 100%; max-width: 420px; padding: 28px 24px; text-align: center; }
+    .spin { width: 34px; height: 34px; border: 4px solid #dbeafe; border-top-color: #2563eb; border-radius: 50%;
+            margin: 0 auto 14px; animation: s .8s linear infinite; }
+    @keyframes s { to { transform: rotate(360deg); } }
+    .msg { font-size: .95rem; line-height: 1.7; }
+    .err { color: #dc2626; }
+    .hidden { display: none; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h2>ลงทะเบียนข้อมูล</h2>
-        <div id="form-area" style="display:none;">
-            <input type="text" id="fullname" placeholder="ชื่อ-นามสกุล">
-            <input type="text" id="position" placeholder="ตำแหน่ง">
-            <input type="text" id="station" placeholder="สถานีตำรวจ">
-            <input type="tel" id="phone" placeholder="เบอร์โทรศัพท์">
-            <button onclick="sendData()">บันทึกข้อมูล</button>
-        </div>
-        <p id="status">กำลังโหลด...</p>
-    </div>
+  <div class="card">
+    <div id="spin" class="spin"></div>
+    <div id="msg" class="msg">กำลังยืนยันตัวตนกับ LINE...</div>
+  </div>
 
-    <script>
-        const GAS_URL = "https://script.google.com/macros/s/AKfycbzHbdmjc3ZQZSEUNsqhyLrzv2rR-zQ842qH4iZ9dVXrS5zk4E76m88U6dBciCnyvpoH/exec";
-        const LIFF_ID = "2009267086-zt3NHpcH";
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+// ================= ส่วนเฉพาะระบบ — เพิ่มระบบใหม่ = เพิ่ม 1 รายการ =================
+// liffId: LIFF app ของระบบนั้น (Endpoint = URL หน้านี้ + ?sys=<ชื่อ>)
+// api: URL /exec ของระบบปลายทาง · ticketAction: ?action= ที่ออกตั๋ว · page: ?page= ปลายทาง (รับตั๋วทาง lt)
+// params: พารามิเตอร์จากลิงก์ที่ส่งต่อให้ server ตอนขอตั๋ว
+const APPS = {
+  lawyer: {
+    liffId: '2009267086-zt3NHpcH',
+    api: 'https://script.google.com/macros/s/AKfycbwcumwhZ2GGS030NCjzDKguTNfgBstKp7x58PmQeG-NonhcEbhohZUJ_vjx7IOy1uJlPQ/exec',
+    ticketAction: 'lawyerLiffTicket',
+    page: 'lawyercourtdate',
+    params: ['t']
+  }
+};
+// =========================== ส่วนที่ใช้ร่วม ===========================
 
-        async function init() {
-            try {
-                await liff.init({ liffId: LIFF_ID });
-                if (!liff.isLoggedIn()) {
-                    liff.login();
-                } else {
-                    window.profile = await liff.getProfile();
-                    document.getElementById('status').style.display = 'none';
-                    document.getElementById('form-area').style.display = 'block';
-                }
-            } catch (e) { document.getElementById('status').innerText = e.message; }
-        }
-
-        async function sendData() {
-    // ตรวจสอบก่อนว่ามีสิทธิ์ส่งข้อความหรือไม่
-    if (!liff.isInClient()) {
-        alert("กรุณาเปิดผ่านแอป LINE เท่านั้น");
-        return;
-    }
-
-    const data = {
-        userId: window.profile.userId,
-        fullname: document.getElementById('fullname').value,
-        position: document.getElementById('position').value,
-        station: document.getElementById('station').value,
-        phone: document.getElementById('phone').value
-    };
-
-    try {
-        // 1. ส่งข้อมูลไปที่ GAS (Backend) ก่อน
-        await fetch(GAS_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            body: JSON.stringify(data)
-        });
-
-        // 2. ลองส่งข้อความยืนยัน (ถ้าไม่มีสิทธิ์จะเข้า catch)
-        try {
-            await liff.sendMessages([{ type: 'text', text: '✅ บันทึกข้อมูลสำเร็จ' }]);
-        } catch (err) {
-            console.log("ส่งข้อความไม่ได้เนื่องจากขาดสิทธิ์ chat_message.write");
-            alert("บันทึกข้อมูลในระบบแล้ว แต่ไม่สามารถส่งข้อความยืนยันได้ (กรุณาตรวจสอบสิทธิ์ Scopes)");
-        }
-
-        liff.closeWindow();
-    } catch (error) {
-        alert("เกิดข้อผิดพลาดในการบันทึก: " + error.message);
-    }
+function show(text, isError) {
+  document.getElementById('spin').classList.toggle('hidden', !!isError);
+  const m = document.getElementById('msg');
+  m.textContent = text;
+  m.classList.toggle('err', !!isError);
 }
-        init();
-    </script>
+
+// พารามิเตอร์ของหน้า — รวมค่าที่ LINE ฝากมาใน liff.state (รอบแรกที่เปิดผ่าน liff.line.me)
+function pageParams() {
+  const p = new URLSearchParams(location.search);
+  const state = p.get('liff.state');
+  if (state) {
+    const q = state.indexOf('?');
+    if (q > -1) new URLSearchParams(state.substring(q + 1)).forEach((v, k) => { if (!p.has(k)) p.set(k, v); });
+  }
+  return p;
+}
+
+async function start() {
+  const params = pageParams();
+  const app = APPS[params.get('sys')];
+  if (!app) { show('ลิงก์ไม่ถูกต้อง กรุณาเปิดจากปุ่มในข้อความ LINE', true); return; }
+
+  try {
+    await liff.init({ liffId: app.liffId });
+  } catch (e) {
+    show('เปิดหน้ายืนยันตัวตน LINE ไม่สำเร็จ กรุณาปิดหน้านี้แล้วกดปุ่มใน LINE อีกครั้ง', true);
+    return;
+  }
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+
+  const idToken = liff.getIDToken();
+  if (!idToken) { show('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE กรุณาปิดหน้านี้แล้วกดปุ่มใน LINE อีกครั้ง', true); return; }
+
+  const q = new URLSearchParams({ action: app.ticketAction, idToken: idToken });
+  const now = pageParams();   // หลัง init LINE อาจย้ายค่าจาก liff.state มาไว้ใน URL แล้ว
+  (app.params || []).forEach(k => { const v = now.get(k) || params.get(k); if (v) q.set(k, v); });
+
+  let res;
+  try {
+    const r = await fetch(app.api + '?' + q.toString());
+    res = await r.json();
+  } catch (e) {
+    show('เชื่อมต่อระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', true);
+    return;
+  }
+  if (!res || !res.ok || !res.ticket) { show((res && res.message) || 'ยืนยันตัวตนไม่สำเร็จ', true); return; }
+
+  show('ยืนยันตัวตนแล้ว กำลังเปิดแบบฟอร์ม...');
+  location.replace(app.api + '?page=' + encodeURIComponent(app.page) + '&lt=' + encodeURIComponent(res.ticket));
+}
+
+start();
+</script>
 </body>
 </html>
