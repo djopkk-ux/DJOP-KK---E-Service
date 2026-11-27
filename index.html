@@ -34,8 +34,10 @@
 <script>
 // ================= ส่วนเฉพาะระบบ — เพิ่มระบบใหม่ = เพิ่ม 1 รายการ =================
 // liffId: LIFF app ของระบบนั้น (Endpoint = URL หน้านี้ + ?sys=<ชื่อ>)
-// api: URL /exec ของระบบปลายทาง · ticketAction: ?action= ที่ออกตั๋ว · page: ?page= ปลายทาง (รับตั๋วทาง lt)
+// api: URL /exec ของระบบปลายทาง · ticketAction: ?action= ที่ออกตั๋ว
+// pageParam: ชื่อพารามิเตอร์หน้าปลายทาง (ค่าเริ่มต้น page) · page: ค่าหน้าปลายทาง — ไม่ใส่ = ใช้ page ที่ server ตอบมา (ต้องอยู่ใน pages)
 // params: พารามิเตอร์จากลิงก์ที่ส่งต่อให้ server ตอนขอตั๋ว
+// server ตอบ external: true → เปิดหน้าปลายทางใน browser ภายนอก (หน้าดาวน์โหลดไฟล์)
 const APPS = {
   lawyer: {
     liffId: '2009267086-zt3NHpcH',
@@ -43,6 +45,24 @@ const APPS = {
     ticketAction: 'lawyerLiffTicket',
     page: 'lawyercourtdate',
     params: ['t']
+  },
+  // (27 พ.ย. 69) V-GO (Endpoint = URL หน้านี้ + ?sys=vgo)
+  vgo: {
+    liffId: '2009267086-ah0G5Iwo',
+    api: 'https://script.google.com/macros/s/AKfycbw_7I8cnxxviihoTMuBnBo7loBJ1dUG07hy1ow4KJmMrHYjCz6KbcmsOmUakVSe4dbN/exec',
+    ticketAction: 'vgoLiffTicket',
+    pageParam: 'lp',
+    pages: ['request', 'calendar', 'fieldplan', 'approve', 'mileage', 'join', 'view'],
+    params: ['lp', 't']
+  },
+  // (27 พ.ย. 69) eService (Endpoint = URL หน้านี้ + ?sys=eservice)
+  eservice: {
+    liffId: '2009267086-XYJPn87u',
+    api: 'https://script.google.com/macros/s/AKfycbw630zqcjDu-eOi8SG45fVpZ1lz8wFhRQhVqty-NbBj4KSnRCGGdo1rgL9QqD62ACb8/exec',
+    ticketAction: 'esvLiffTicket',
+    pageParam: 'lp',
+    pages: ['submit', 'arrest', 'report'],
+    params: ['lp', 't']
   }
 };
 // =========================== ส่วนที่ใช้ร่วม ===========================
@@ -95,8 +115,26 @@ async function start() {
   }
   if (!res || !res.ok || !res.ticket) { show((res && res.message) || 'ยืนยันตัวตนไม่สำเร็จ', true); return; }
 
+  const page = app.page || res.page;
+  if (!page || (app.pages && app.pages.indexOf(page) === -1)) { show('ลิงก์ไม่ถูกต้อง กรุณาเปิดจากปุ่มในข้อความ LINE', true); return; }
+  const dest = app.api + '?' + (app.pageParam || 'page') + '=' + encodeURIComponent(page) + '&lt=' + encodeURIComponent(res.ticket);
+
+  if (res.external) {
+    // หน้าดาวน์โหลดไฟล์ — เปิดใน browser ของมือถือ (ใน LINE บันทึกไฟล์ไม่ได้ในหลายเครื่อง)
+    show('ยืนยันตัวตนแล้ว กำลังเปิดในเบราว์เซอร์...');
+    try {
+      liff.openWindow({ url: dest, external: true });
+      setTimeout(() => {
+        document.getElementById('spin').classList.add('hidden');
+        document.getElementById('msg').textContent = 'เปิดหน้าดาวน์โหลดในเบราว์เซอร์แล้ว ปิดหน้านี้ได้';
+      }, 800);
+    } catch (e) {
+      location.replace(dest);
+    }
+    return;
+  }
   show('ยืนยันตัวตนแล้ว กำลังเปิดแบบฟอร์ม...');
-  location.replace(app.api + '?page=' + encodeURIComponent(app.page) + '&lt=' + encodeURIComponent(res.ticket));
+  location.replace(dest);
 }
 
 start();
