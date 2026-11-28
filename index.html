@@ -63,6 +63,15 @@ const APPS = {
     pageParam: 'lp',
     pages: ['submit', 'arrest', 'report'],
     params: ['lp', 't']
+  },
+  // (28 พ.ย. 69) ระบบคดีอาญา — ปุ่ม "กำหนดวันนัด" คำขอผู้ปกครอง (Endpoint = URL หน้านี้ + ?sys=crim)
+  // ต้องตรงกับ Script Property CRIM_LIFF_ID ของระบบคดีอาญา
+  crim: {
+    liffId: '2009267086-ZQgM9eEp',
+    api: 'https://script.google.com/macros/s/AKfycbxGAvVGLS_3FDbLS9Jt8S_4xLbEIn6bBDTcVeTt_bGw-P6fTz4GTqtx_lOympKTuRw5/exec',
+    ticketAction: 'crimLiffTicket',
+    page: 'parentsched',
+    params: ['t']
   }
 };
 // =========================== ส่วนที่ใช้ร่วม ===========================
@@ -88,7 +97,7 @@ function pageParams() {
 async function start() {
   const params = pageParams();
   const app = APPS[params.get('sys')];
-  if (!app) { show('ลิงก์ไม่ถูกต้อง กรุณาเปิดจากปุ่มในข้อความ LINE', true); return; }
+  if (!app || !app.liffId) { show('ลิงก์ไม่ถูกต้อง กรุณาเปิดจากปุ่มในข้อความ LINE', true); return; }
 
   try {
     await liff.init({ liffId: app.liffId });
